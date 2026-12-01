@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-Channel Lock, Search From User and Undo Mark Read are available for both mods. Australian is Slick only.
+The same four plugins are available for both mods.
 
 ## Plugins
 
@@ -28,11 +28,11 @@ Adds **Search messages** to a member's profile **⋯** menu (next to **View file
 
 In the Unreads view, press **Ctrl+Z** (**Cmd+Z** on Mac) to undo the last channel you marked read, the same as clicking its **Undo** button. Pressing it again keeps going back through the channels you marked, newest first, and the undone channel becomes the selected one. It's ignored while you're typing in a text box.
 
-### Australian (Slick only)
+### Australian
 
 Adds an Australia button to the message box. Click it to turn upside-down mode on (the button fills in and flips over); while it's on, every message you send goes out upside down, as in `G'day mate!` → `¡ǝʇɐɯ ʎɐp,⅁`. Click it again to turn it off. The setting is also in the plugin's settings.
 
-Letters, digits and common punctuation are swapped for upside-down Unicode look-alikes and the text is reversed, with lines in reverse order. Mentions, emoji and code are kept as they are. It applies to message edits too, so editing an upside-down message with the mode on turns it back the right way up.
+Letters, digits, punctuation (including curly quotes), arrows, math symbols and a few emoji (👍 ↔ 👎, 🙂 ↔ 🙃) are swapped for upside-down Unicode look-alikes, accents above letters move below them, and the text is reversed, with lines in reverse order. Mentions, user groups, channels, emoji and code are kept as they are. It applies to message edits too, so editing an upside-down message with the mode on turns it back the right way up.
 
 ## Slick
 
@@ -83,6 +83,7 @@ Download a plugin from one of these links, then install the file from `Preferenc
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/ChannelLock.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/SearchFromUser.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/UndoMarkRead.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Australian.js
 ```
 
 ### Build
