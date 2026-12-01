@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-The same three plugins are available for both mods.
+Channel Lock, Search From User and Undo Mark Read are available for both mods. Australian is Slick only.
 
 ## Plugins
 
@@ -28,6 +28,12 @@ Adds **Search messages** to a member's profile **⋯** menu (next to **View file
 
 In the Unreads view, press **Ctrl+Z** (**Cmd+Z** on Mac) to undo the last channel you marked read, the same as clicking its **Undo** button. Pressing it again keeps going back through the channels you marked, newest first, and the undone channel becomes the selected one. It's ignored while you're typing in a text box.
 
+### Australian (Slick only)
+
+Adds an Australia button to the message box. Click it to turn upside-down mode on (the button fills in and flips over); while it's on, every message you send goes out upside down, as in `G'day mate!` → `¡ǝʇɐɯ ʎɐp,⅁`. Click it again to turn it off. The setting is also in the plugin's settings.
+
+Letters, digits and common punctuation are swapped for upside-down Unicode look-alikes and the text is reversed, with lines in reverse order. Mentions, emoji and code are kept as they are. It applies to message edits too, so editing an upside-down message with the mode on turns it back the right way up.
+
 ## Slick
 
 ### Install
@@ -40,6 +46,7 @@ Each plugin is in [`slick/dist/`](slick/dist) as a `.js` file (desktop app and b
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/ChannelLock.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFromUser.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.js
 ```
 
 **Browser extension:** download the `.js` file from a link above and use **Install plugin file…** in the Plugins tab of the Slick toolbar button. Chromium also needs **Allow User Scripts** turned on in the extension's details page. The Firefox Add-ons version can't run user plugins; use the self-hosted xpi instead.
@@ -50,6 +57,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkR
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/ChannelLock.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFromUser.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.user.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.user.js
 ```
 
 Then enable the plugin in Slick's plugin settings.
