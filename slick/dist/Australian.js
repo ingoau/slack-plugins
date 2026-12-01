@@ -1,4 +1,4 @@
-// slick-plugin {"id":"Australian","name":"Australian","description":"Adds an Australia button to the message box that sends your messages upside down."}
+// slick-plugin {"id":"Australian","name":"Australian","description":"Adds an Australia button to the message box that sends your messages upside down, with Australian versions of emoji."}
 (globalThis.__slickPlugins ??= []).push((require) => {
 var module = { exports: {} }, exports = module.exports;
 var __defProp = Object.defineProperty;
@@ -26,6 +26,46 @@ __export(index_exports, {
 });
 module.exports = __toCommonJS(index_exports);
 var import_slick = require("$slick");
+
+// emoji.ts
+var WORDS = ["australian", "aussie", "australia"];
+var SEPARATORS = ["_", "-"];
+var AUSSIE = /aussie|australia/i;
+function aussieName(name, exists) {
+  if (AUSSIE.test(name)) return name;
+  for (const word of WORDS) {
+    for (const separator of SEPARATORS) {
+      for (const candidate of [`${name}${separator}${word}`, `${word}${separator}${name}`]) {
+        if (exists(candidate)) return candidate;
+      }
+    }
+  }
+  return name;
+}
+function mapNode(node, exists) {
+  if (node?.type === "emoji" && typeof node.name === "string") {
+    const name = aussieName(node.name, exists);
+    if (name === node.name) return node;
+    return node.style ? { type: "emoji", name, style: node.style } : { type: "emoji", name };
+  }
+  if (!Array.isArray(node?.elements)) return node;
+  let changed = false;
+  const elements = node.elements.map((child) => {
+    const next = mapNode(child, exists);
+    if (next !== child) changed = true;
+    return next;
+  });
+  return changed ? { ...node, elements } : node;
+}
+function aussieBlocks(blocks, exists) {
+  let changed = false;
+  const out = blocks.map((block) => {
+    const next = block?.type === "rich_text" ? mapNode(block, exists) : block;
+    if (next !== block) changed = true;
+    return next;
+  });
+  return changed ? out : blocks;
+}
 
 // flip.ts
 var PAIRS = [
@@ -101,7 +141,7 @@ function flipOps(ops) {
 // meta.ts
 var id = "Australian";
 var pluginName = "Australian";
-var description = "Adds an Australia button to the message box that sends your messages upside down.";
+var description = "Adds an Australia button to the message box that sends your messages upside down, with Australian versions of emoji.";
 var category = "composer";
 var defaultEnabled = false;
 var settings = {
@@ -114,9 +154,10 @@ var settings = {
 };
 
 // index.tsx
+var EMOJI_REFRESH = 30 * 6e4;
 var AUSTRALIA = "M1.3 11.2L1.8 8.8L4.2 8L6.1 6.8L6.8 6L8.6 4.5L9.7 5.2L10.6 3.9L11.6 3.4L13.8 3.6L13.4 5.2L15.5 6.6L16.4 4L16.9 3L17.4 4.8L18.6 6.2L20.4 8.5L22.5 10.5L22.7 12.4L21.5 15.3L20.8 17.2L18.9 18L17.9 17.6L16.4 17.6L15.4 17L14.7 15.8L14.4 14.6L13.3 15.7L12.2 14.3L10.8 14L8.1 14.4L5.9 15.3L3.8 15.8L2.3 15.5L2.6 14.3L2.1 12.6ZM18 18.9L19.9 19L19.8 20.2L18.7 20.4L18 19.3Z";
 var Australian = class extends import_slick.SlickPlugin {
-  static requiredAPIs = ["elements", "onMessageSendDelta"];
+  static requiredAPIs = ["elements", "onMessageSendDelta", "onMessageSendBlocks"];
   static id = id;
   static pluginName = pluginName;
   static description = description;
@@ -125,6 +166,9 @@ var Australian = class extends import_slick.SlickPlugin {
   static settings = settings;
   static liveSettings = ["active"];
   listeners = /* @__PURE__ */ new Set();
+  /** names of the workspace's custom emoji */
+  emoji = /* @__PURE__ */ new Set();
+  emojiTimer;
   start() {
     this.api.onMessageSendDelta((delta) => {
       if (!this.config.active) return delta;
@@ -133,7 +177,26 @@ var Australian = class extends import_slick.SlickPlugin {
       const DeltaClass = delta.constructor;
       return new DeltaClass(ops);
     });
+    this.api.onMessageSendBlocks(
+      (blocks) => this.config.active && this.emoji.size ? aussieBlocks(blocks, (name) => this.emoji.has(name)) : blocks
+    );
     this.installButton();
+    void this.loadEmoji();
+    this.emojiTimer = setInterval(() => void this.loadEmoji(), EMOJI_REFRESH);
+  }
+  stop() {
+    clearInterval(this.emojiTimer);
+    this.emojiTimer = void 0;
+  }
+  async loadEmoji() {
+    try {
+      const res = await this.api.userAPI("emoji.list", {}, { signal: this.api.signal });
+      if (this.api.signal.aborted) return;
+      this.emoji = new Set(Object.keys(res.emoji ?? {}));
+      this.log(`${this.emoji.size} custom emoji loaded`);
+    } catch (error) {
+      if (!this.api.signal.aborted) this.log("could not load custom emoji", error);
+    }
   }
   onSettingsChange() {
     for (const listener of this.listeners) listener();

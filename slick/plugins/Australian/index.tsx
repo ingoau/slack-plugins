@@ -1,18 +1,22 @@
 // Adds an Australia button to the message box. While it's on, messages are
-// sent upside down.
+// sent upside down, with emoji swapped for their Australian versions.
 
 import { SlickPlugin, type Delta } from '$slick';
+import { aussieBlocks } from './emoji.ts';
 import { flipOps } from './flip.ts';
 import * as meta from './meta.ts';
 
 type DeltaConstructor = new (ops?: unknown[]) => Delta;
+
+/** how often the workspace's custom emoji are fetched again */
+const EMOJI_REFRESH = 30 * 60_000;
 
 const AUSTRALIA =
   'M1.3 11.2L1.8 8.8L4.2 8L6.1 6.8L6.8 6L8.6 4.5L9.7 5.2L10.6 3.9L11.6 3.4L13.8 3.6L13.4 5.2L15.5 6.6L16.4 4L16.9 3L17.4 4.8L18.6 6.2L20.4 8.5L22.5 10.5L22.7 12.4L21.5 15.3L20.8 17.2L18.9 18L17.9 17.6L16.4 17.6L15.4 17L14.7 15.8L14.4 14.6L13.3 15.7L12.2 14.3L10.8 14L8.1 14.4L5.9 15.3L3.8 15.8L2.3 15.5L2.6 14.3L2.1 12.6Z' +
   'M18 18.9L19.9 19L19.8 20.2L18.7 20.4L18 19.3Z';
 
 export default class Australian extends SlickPlugin<typeof meta.settings> {
-  static readonly requiredAPIs = ['elements', 'onMessageSendDelta'] as const;
+  static readonly requiredAPIs = ['elements', 'onMessageSendDelta', 'onMessageSendBlocks'] as const;
   static readonly id = meta.id;
   static readonly pluginName = meta.pluginName;
   static readonly description = meta.description;
@@ -23,6 +27,9 @@ export default class Australian extends SlickPlugin<typeof meta.settings> {
   static readonly liveSettings = ['active'];
 
   private listeners = new Set<() => void>();
+  /** names of the workspace's custom emoji */
+  private emoji = new Set<string>();
+  private emojiTimer: ReturnType<typeof setInterval> | undefined;
 
   start(): void {
     this.api.onMessageSendDelta((delta) => {
@@ -32,7 +39,29 @@ export default class Australian extends SlickPlugin<typeof meta.settings> {
       const DeltaClass = delta.constructor as DeltaConstructor;
       return new DeltaClass(ops);
     });
+    // Block Kit has emoji as their own elements, whichever composer sent them
+    this.api.onMessageSendBlocks((blocks) =>
+      this.config.active && this.emoji.size ? aussieBlocks(blocks, (name) => this.emoji.has(name)) : blocks,
+    );
     this.installButton();
+    void this.loadEmoji();
+    this.emojiTimer = setInterval(() => void this.loadEmoji(), EMOJI_REFRESH);
+  }
+
+  stop(): void {
+    clearInterval(this.emojiTimer);
+    this.emojiTimer = undefined;
+  }
+
+  private async loadEmoji() {
+    try {
+      const res = await this.api.userAPI<{ emoji?: Record<string, string> }>('emoji.list', {}, { signal: this.api.signal });
+      if (this.api.signal.aborted) return;
+      this.emoji = new Set(Object.keys(res.emoji ?? {}));
+      this.log(`${this.emoji.size} custom emoji loaded`);
+    } catch (error) {
+      if (!this.api.signal.aborted) this.log('could not load custom emoji', error);
+    }
   }
 
   onSettingsChange(): void {

@@ -2,7 +2,8 @@ import type { PluginCategory, SettingsSchema } from '$slick';
 
 export const id = 'Australian';
 export const pluginName = 'Australian';
-export const description = 'Adds an Australia button to the message box that sends your messages upside down.';
+export const description =
+  'Adds an Australia button to the message box that sends your messages upside down, with Australian versions of emoji.';
 export const category: PluginCategory = 'composer';
 export const defaultEnabled = false;
 

@@ -1,4 +1,5 @@
-// Adds an Australia button to the message box that sends your messages upside down
+// Adds an Australia button to the message box that sends your messages upside down,
+// with emoji swapped for their Australian versions, like :yay: for :yay_australian:
 
 import { TautPlugin } from '$taut'
 
@@ -7,6 +8,49 @@ type Element = Record<string, any>
 
 /** block_id prefix on blocks already flipped, so a resend doesn't flip them back */
 const FLIPPED = 'taut-au-'
+
+/** how often the workspace's custom emoji are fetched again */
+const EMOJI_REFRESH = 30 * 60_000
+const WORDS = ['australian', 'aussie', 'australia']
+const SEPARATORS = ['_', '-']
+/** already Australian, which also keeps a resend from adding a second suffix */
+const AUSSIE = /aussie|australia/i
+
+/** the first Australian version of `name` that `exists`, or `name` */
+function aussieName(name: string, exists: (name: string) => boolean): string {
+  if (AUSSIE.test(name)) return name
+  for (const word of WORDS) {
+    for (const separator of SEPARATORS) {
+      for (const candidate of [
+        `${name}${separator}${word}`,
+        `${word}${separator}${name}`,
+      ]) {
+        if (exists(candidate)) return candidate
+      }
+    }
+  }
+  return name
+}
+
+/** every emoji under `node` swapped for its Australian version */
+function aussieNode(node: Element, exists: (name: string) => boolean): Element {
+  if (node?.type === 'emoji' && typeof node.name === 'string') {
+    const name = aussieName(node.name, exists)
+    if (name === node.name) return node
+    // a custom emoji has no unicode or skin tone
+    return node.style
+      ? { type: 'emoji', name, style: node.style }
+      : { type: 'emoji', name }
+  }
+  if (!Array.isArray(node?.elements)) return node
+  let changed = false
+  const elements = node.elements.map((child: Element) => {
+    const next = aussieNode(child, exists)
+    if (next !== child) changed = true
+    return next
+  })
+  return changed ? { ...node, elements } : node
+}
 
 const AUSTRALIA =
   'M1.3 11.2L1.8 8.8L4.2 8L6.1 6.8L6.8 6L8.6 4.5L9.7 5.2L10.6 3.9L11.6 3.4L13.8 3.6L13.4 5.2L15.5 6.6L16.4 4L16.9 3L17.4 4.8L18.6 6.2L20.4 8.5L22.5 10.5L22.7 12.4L21.5 15.3L20.8 17.2L18.9 18L17.9 17.6L16.4 17.6L15.4 17L14.7 15.8L14.4 14.6L13.3 15.7L12.2 14.3L10.8 14L8.1 14.4L5.9 15.3L3.8 15.8L2.3 15.5L2.6 14.3L2.1 12.6Z' +
@@ -122,7 +166,7 @@ export default class Australian extends TautPlugin<typeof Australian> {
   static readonly id = 'Australian'
   static readonly pluginName = 'Australian'
   static readonly description =
-    'Adds an Australia button to the message box that sends your messages upside down'
+    'Adds an Australia button to the message box that sends your messages upside down, with Australian versions of emoji'
   static readonly authors = [
     { name: 'Ingo Wolf', url: 'https://github.com/ingoau' },
   ]
@@ -133,11 +177,21 @@ export default class Australian extends TautPlugin<typeof Australian> {
 
   /** messages are being sent upside down */
   private readonly active = this.api.storage.store('active', false)
+  /** names of the workspace's custom emoji */
+  private emoji = new Set<string>()
 
   start(): void {
-    this.api.onMessageSendBlocks((blocks) =>
-      this.active.get() ? blocks.map(flipBlock) : blocks
-    )
+    this.api.onMessageSendBlocks((blocks) => {
+      if (!this.active.get()) return blocks
+      const exists = (name: string) => this.emoji.has(name)
+      return blocks.map((block) =>
+        block.type === 'rich_text' ? aussieNode(flipBlock(block), exists) : block
+      )
+    })
+
+    void this.loadEmoji()
+    const timer = setInterval(() => void this.loadEmoji(), EMOJI_REFRESH)
+    this.api.signal.addEventListener('abort', () => clearInterval(timer))
 
     this.api.setStyle(`
       .taut-australian-icon {
@@ -181,5 +235,20 @@ export default class Australian extends TautPlugin<typeof Australian> {
     })
 
     this.log('Started')
+  }
+
+  private async loadEmoji() {
+    try {
+      const res = await this.api.userAPI<{ emoji?: Record<string, string> }>(
+        'emoji.list',
+        {},
+        { signal: this.api.signal }
+      )
+      if (this.api.signal.aborted) return
+      this.emoji = new Set(Object.keys(res.emoji ?? {}))
+      this.log(`${this.emoji.size} custom emoji loaded`)
+    } catch (error) {
+      if (!this.api.signal.aborted) this.log('Could not load custom emoji', error)
+    }
   }
 }

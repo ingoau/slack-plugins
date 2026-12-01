@@ -34,6 +34,8 @@ Adds an Australia button to the message box. Click it to turn upside-down mode o
 
 Letters, digits, punctuation (including curly quotes), arrows, math symbols and a few emoji (👍 ↔ 👎, 🙂 ↔ 🙃) are swapped for upside-down Unicode look-alikes, accents above letters move below them, and the text is reversed, with lines in reverse order. Mentions, user groups, channels, emoji and code are kept as they are. It applies to message edits too, so editing an upside-down message with the mode on turns it back the right way up.
 
+While it's on, emoji are also swapped for the workspace's Australian version of them when one exists, so `:yay:` becomes `:yay_australian:`. It looks for the emoji's name with `australian`, then `aussie`, then `australia` added at the end or the start, joined with `_` or `-` (`yay_australian`, `australian_yay`, `yay-australian`, `australian-yay`, `yay_aussie`, …), and uses the first one the workspace has. Emoji whose name already has one of those words are left alone. The plugin fetches the workspace's custom emoji with `emoji.list` when it starts and every 30 minutes, so an emoji added in the meantime is picked up within half an hour.
+
 ## Slick
 
 ### Install
