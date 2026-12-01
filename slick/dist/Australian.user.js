@@ -39,66 +39,18 @@ var import_slick = require("$slick");
 
 // flip.ts
 var PAIRS = [
-  ["a", "\u0250"],
-  ["b", "q"],
-  ["c", "\u0254"],
-  ["d", "p"],
-  ["e", "\u01DD"],
-  ["f", "\u025F"],
-  ["g", "\u0183"],
-  ["h", "\u0265"],
-  ["i", "\u1D09"],
-  ["j", "\u027E"],
-  ["k", "\u029E"],
-  ["m", "\u026F"],
-  ["n", "u"],
-  ["r", "\u0279"],
-  ["t", "\u0287"],
-  ["v", "\u028C"],
-  ["w", "\u028D"],
-  ["y", "\u028E"],
-  ["A", "\u2200"],
-  ["B", "\uA4ED"],
-  ["C", "\u0186"],
-  ["D", "\u15E1"],
-  ["E", "\u018E"],
-  ["F", "\u2132"],
-  ["G", "\u2141"],
-  ["J", "\u017F"],
-  ["K", "\uA4D8"],
-  ["L", "\u02E5"],
-  ["M", "W"],
-  ["P", "\u0500"],
-  ["Q", "\u038C"],
-  ["R", "\uA4E4"],
-  ["T", "\uA4D5"],
-  ["U", "\u2229"],
-  ["V", "\u039B"],
-  ["Y", "\u2144"],
-  ["1", "\u0196"],
-  ["2", "\u1105"],
-  ["3", "\u0190"],
-  ["4", "\u3123"],
-  ["5", "\u03DB"],
-  ["6", "9"],
-  ["7", "\u3125"],
-  [".", "\u02D9"],
-  [",", "'"],
-  ['"', "\u201E"],
-  ["?", "\xBF"],
-  ["!", "\xA1"],
-  ["(", ")"],
-  ["[", "]"],
-  ["{", "}"],
-  ["<", ">"],
-  ["_", "\u203E"],
-  ["&", "\u214B"],
-  [";", "\u061B"],
-  ["\u203F", "\u2040"],
-  ["\u2234", "\u2235"]
-];
+  "a\u0250 bq c\u0254 dp e\u01DD f\u025F g\u0183 h\u0265 i\u1D09 j\u027E k\u029E l\uA781 m\u026F nu r\u0279 t\u0287 v\u028C w\u028D y\u028E \xE6\u1D02 \u0153\u1D14",
+  "A\u2200 B\uA4ED C\u0186 D\u15E1 E\u018E F\u2132 G\u2141 J\u017F K\uA4D8 L\u02E5 MW P\u0500 Q\u038C R\uA4E4 T\uA4D5 U\u2229 V\u039B Y\u2144",
+  "1\u0196 2\u1105 3\u0190 4\u3123 5\u03DB 69 7\u3125",
+  `.\u02D9 ,' "\u201E \u2018\u201A \u201C\u201E \u2019, \u201D\u201E \xB4, ?\xBF !\xA1 \u203D\u2E18 () [] {} <> \xAB\xBB \u2039\u203A \u2045\u2046 _\u203E &\u214B ;\u061B \u203F\u2040 \u2234\u2235 \u2026\u22EF ^\u02C5 \`\u02CE \xB1\u2213`,
+  "\u2190\u2192 \u2191\u2193 \u2196\u2198 \u2197\u2199 \u21D0\u21D2 \u21D1\u21D3 \u27F5\u27F6 \u2208\u220B \u2282\u2283 \u2286\u2287 \u2264\u2265 \u227A\u227B \u2227\u2228 \u2229\u222A \u22A4\u22A5 \u0394\u2207 \u2308\u230B \u230A\u2309 \u03A9\u2127 \u220F\u2210",
+  "\u261D\u261F \u{1F44D}\u{1F44E} \u{1F446}\u{1F447} \u{1F448}\u{1F449} \u{1F642}\u{1F643}",
+  // accents above turn into the same accent below
+  "\u0300\u0316 \u0301\u0317 \u0302\u032C \u030C\u032D \u0303\u0330 \u0304\u0331 \u0306\u032F \u0311\u032E \u0307\u0323 \u0308\u0324 \u030A\u0325 \u0327\u0312"
+].join(" ").split(" ");
 var MAP = /* @__PURE__ */ new Map();
-for (const [up, down] of PAIRS) {
+for (const token of PAIRS) {
+  const [up, down] = Array.from(token);
   if (!MAP.has(up)) MAP.set(up, down);
   if (!MAP.has(down)) MAP.set(down, up);
 }
@@ -107,10 +59,17 @@ function graphemes(text) {
   if (segmenter) return Array.from(segmenter.segment(text), (it) => it.segment);
   return Array.from(text);
 }
+function flipChar(char) {
+  const whole = MAP.get(char);
+  if (whole) return whole;
+  return Array.from(char.normalize("NFD"), (part) => MAP.get(part) ?? part).join("").normalize("NFC");
+}
 function flipText(text) {
-  return graphemes(text).reverse().map((char) => MAP.get(char) ?? char).join("");
+  return graphemes(text).reverse().map(flipChar).join("");
 }
 var isCode = (attributes) => !!attributes && ("code" in attributes || "code-block" in attributes);
+var FLIPPABLE = /* @__PURE__ */ new Set(["bold", "italic", "strike", "link"]);
+var canFlip = (attributes) => !attributes || Object.keys(attributes).every((key) => FLIPPABLE.has(key));
 function flipOps(ops) {
   const lines = [];
   let parts = [];
@@ -138,7 +97,7 @@ function flipOps(ops) {
     const codeLine = isCode(line.end?.attributes);
     const lineParts = codeLine ? line.parts : [...line.parts].reverse();
     for (const part of lineParts) {
-      if (typeof part.insert === "string" && !codeLine && !isCode(part.attributes)) {
+      if (typeof part.insert === "string" && !codeLine && canFlip(part.attributes)) {
         out.push({ ...part, insert: flipText(part.insert) });
       } else {
         out.push(part);

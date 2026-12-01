@@ -1,39 +1,52 @@
 // Turns text upside down: each character becomes a look-alike rotated 180°,
 // and the order is reversed so it reads right way up from the other side.
 
-const PAIRS: [string, string][] = [
-  ['a', 'ɐ'], ['b', 'q'], ['c', 'ɔ'], ['d', 'p'], ['e', 'ǝ'], ['f', 'ɟ'], ['g', 'ƃ'], ['h', 'ɥ'],
-  ['i', 'ᴉ'], ['j', 'ɾ'], ['k', 'ʞ'], ['m', 'ɯ'], ['n', 'u'], ['r', 'ɹ'], ['t', 'ʇ'], ['v', 'ʌ'],
-  ['w', 'ʍ'], ['y', 'ʎ'],
-  ['A', '∀'], ['B', 'ꓭ'], ['C', 'Ɔ'], ['D', 'ᗡ'], ['E', 'Ǝ'], ['F', 'Ⅎ'], ['G', '⅁'], ['J', 'ſ'],
-  ['K', 'ꓘ'], ['L', '˥'], ['M', 'W'], ['P', 'Ԁ'], ['Q', 'Ό'], ['R', 'ꓤ'], ['T', 'ꓕ'], ['U', '∩'],
-  ['V', 'Λ'], ['Y', '⅄'],
-  ['1', 'Ɩ'], ['2', 'ᄅ'], ['3', 'Ɛ'], ['4', 'ㄣ'], ['5', 'ϛ'], ['6', '9'], ['7', 'ㄥ'],
-  ['.', '˙'], [',', "'"], ['"', '„'], ['?', '¿'], ['!', '¡'], ['(', ')'], ['[', ']'], ['{', '}'],
-  ['<', '>'], ['_', '‾'], ['&', '⅋'], [';', '؛'], ['‿', '⁀'], ['∴', '∵'],
-];
+// Each token is a character and its 180° rotation. Earlier tokens win, so a
+// rotation shared by several characters turns back into the first one.
+const PAIRS = [
+  'aɐ bq cɔ dp eǝ fɟ gƃ hɥ iᴉ jɾ kʞ lꞁ mɯ nu rɹ tʇ vʌ wʍ yʎ æᴂ œᴔ',
+  'A∀ Bꓭ CƆ Dᗡ EƎ FℲ G⅁ Jſ Kꓘ L˥ MW PԀ QΌ Rꓤ Tꓕ U∩ VΛ Y⅄',
+  '1Ɩ 2ᄅ 3Ɛ 4ㄣ 5ϛ 69 7ㄥ',
+  `.˙ ,' "„ ‘‚ “„ ’, ”„ ´, ?¿ !¡ ‽⸘ () [] {} <> «» ‹› ⁅⁆ _‾ &⅋ ;؛ ‿⁀ ∴∵ …⋯ ^˅ \`ˎ ±∓`,
+  '←→ ↑↓ ↖↘ ↗↙ ⇐⇒ ⇑⇓ ⟵⟶ ∈∋ ⊂⊃ ⊆⊇ ≤≥ ≺≻ ∧∨ ∩∪ ⊤⊥ Δ∇ ⌈⌋ ⌊⌉ Ω℧ ∏∐',
+  '☝☟ 👍👎 👆👇 👈👉 🙂🙃',
+  // accents above turn into the same accent below
+  '̖̀ ̗́ ̬̂ ̭̌ ̰̃ ̱̄ ̯̆ ̮̑ ̣̇ ̤̈ ̥̊ ̧̒',
+]
+  .join(' ')
+  .split(' ')
 
-// Both directions, so flipping flipped text turns it back.
-const MAP = new Map<string, string>();
-for (const [up, down] of PAIRS) {
-  if (!MAP.has(up)) MAP.set(up, down);
-  if (!MAP.has(down)) MAP.set(down, up);
+// both directions, so flipping flipped text turns it back
+const MAP = new Map<string, string>()
+for (const token of PAIRS) {
+  const [up, down] = Array.from(token)
+  if (!MAP.has(up)) MAP.set(up, down)
+  if (!MAP.has(down)) MAP.set(down, up)
 }
 
 const segmenter =
-  typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null
 
-/** Characters, keeping emoji sequences and accents together. */
+/** characters, keeping emoji sequences and accents together */
 function graphemes(text: string): string[] {
-  if (segmenter) return Array.from(segmenter.segment(text), (it) => it.segment);
-  return Array.from(text);
+  if (segmenter) return Array.from(segmenter.segment(text), (it) => it.segment)
+  return Array.from(text)
 }
 
+/** one character rotated 180°; accented letters are split so the accent turns too */
+function flipChar(char: string): string {
+  const whole = MAP.get(char)
+  if (whole) return whole
+  return Array.from(char.normalize('NFD'), (part) => MAP.get(part) ?? part)
+    .join('')
+    .normalize('NFC')
+}
+
+/** each character swapped for one rotated 180°, in reverse order */
 export function flipText(text: string): string {
-  return graphemes(text)
-    .reverse()
-    .map((char) => MAP.get(char) ?? char)
-    .join('');
+  return graphemes(text).reverse().map(flipChar).join('')
 }
 
 export type Op = { insert?: unknown; attributes?: Record<string, any> };
@@ -41,6 +54,11 @@ export type Op = { insert?: unknown; attributes?: Record<string, any> };
 type Line = { parts: Op[]; end: Op | null };
 
 const isCode = (attributes?: Record<string, any>) => !!attributes && ('code' in attributes || 'code-block' in attributes);
+
+/** text formatting that's safe to flip under; anything else, like a mention's `slackmention`, is Slack's and stays as it is */
+const FLIPPABLE = new Set(['bold', 'italic', 'strike', 'link']);
+const canFlip = (attributes?: Record<string, any>) =>
+  !attributes || Object.keys(attributes).every((key) => FLIPPABLE.has(key));
 
 /**
  * Flips a Quill document. Lines swap order and each line's pieces are reversed
@@ -77,7 +95,7 @@ export function flipOps(ops: readonly Op[]): Op[] | null {
     const codeLine = isCode(line.end?.attributes);
     const lineParts = codeLine ? line.parts : [...line.parts].reverse();
     for (const part of lineParts) {
-      if (typeof part.insert === 'string' && !codeLine && !isCode(part.attributes)) {
+      if (typeof part.insert === 'string' && !codeLine && canFlip(part.attributes)) {
         out.push({ ...part, insert: flipText(part.insert) });
       } else {
         out.push(part);
