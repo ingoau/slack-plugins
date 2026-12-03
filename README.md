@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-The same four plugins are available for both mods.
+The same five plugins are available for both mods.
 
 ## Plugins
 
@@ -36,6 +36,10 @@ Letters, digits, punctuation (including curly quotes), arrows, math symbols and 
 
 While it's on, emoji are also swapped for the workspace's Australian version of them when one exists, so `:yay:` becomes `:yay_australian:`. It looks for the emoji's name with `australian`, then `aussie`, then `australia` added at the end or the start, joined with `_` or `-` (`yay_australian`, `australian_yay`, `yay-australian`, `australian-yay`, `yay_aussie`, …), and uses the first one the workspace has. Emoji whose name already has one of those words are left alone. The plugin fetches the workspace's custom emoji with `emoji.list` when it starts and every 30 minutes, so an emoji added in the meantime is picked up within half an hour.
 
+### Hold For Actions
+
+Hides the message hover action toolbar (reactions, reply, share, more actions) unless you hold a configured modifier key (**Shift** by default), so hovering messages in narrow panes like threads doesn't cover the sender's name and profile info. Once you open the overflow (**More actions**) menu, the toolbar stays visible until the menu closes, even after you release the key. The hold key (**Shift**, **Alt / Option**, **Ctrl**, or **Cmd / Meta**) can be changed in the plugin's settings.
+
 ## Slick
 
 ### Install
@@ -49,6 +53,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/ChannelLo
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFromUser.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.js
 ```
 
 **Browser extension:** download the `.js` file from a link above and use **Install plugin file…** in the Plugins tab of the Slick toolbar button. Chromium also needs **Allow User Scripts** turned on in the extension's details page. The Firefox Add-ons version can't run user plugins; use the self-hosted xpi instead.
@@ -60,6 +65,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/ChannelLo
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFromUser.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.user.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.user.js
 ```
 
 Then enable the plugin in Slick's plugin settings.
@@ -86,6 +92,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/ChannelLoc
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/SearchFromUser.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/UndoMarkRead.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Australian.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/HoldForActions.js
 ```
 
 ### Build
