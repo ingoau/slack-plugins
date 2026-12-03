@@ -38,7 +38,7 @@ While it's on, emoji are also swapped for the workspace's Australian version of 
 
 ### Hold For Actions
 
-Hides the message hover action toolbar (reactions, reply, share, more actions) unless you hold a configured modifier key (**Shift** by default), so hovering messages in narrow panes like threads doesn't cover the sender's name and profile info. Once you open the overflow (**More actions**) menu, the toolbar stays visible until the menu closes, even after you release the key. The hold key (**Shift**, **Alt / Option**, **Ctrl**, or **Cmd / Meta**) can be changed in the plugin's settings.
+Hides the message hover action toolbar (reactions, reply, share, more actions) unless you hold a configured modifier key (**Shift** by default), so hovering messages in narrow panes like threads doesn't cover the sender's name and profile info. Once you open the overflow (**More actions**) menu, the toolbar stays visible until the menu closes, even after you release the key. The hold key (**Shift**, **Alt / Option**, **Ctrl**, or **Cmd / Meta**) and an **Only in threads** toggle (off by default) can be configured in the plugin's settings.
 
 ## Slick
 

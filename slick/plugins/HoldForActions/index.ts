@@ -15,20 +15,27 @@ const KEY_NAMES: Record<HoldKey, string> = {
   meta: 'Meta',
 };
 
+const THREAD_SCOPE =
+  ':is(.p-threads_flexpane, .p-threads_view, [data-qa="threads_flexpane"], [data-qa="threads_view"])';
+
 const TOOLBAR =
   ':is(.c-message_actions__container, .c-message_actions__group[data-qa="message-actions"]):not(:has([aria-expanded="true"]))';
 
-const CSS = `
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} {
+function buildCss(threadsOnly: boolean): string {
+  const scope = threadsOnly ? `${THREAD_SCOPE} ` : '';
+  const target = `html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${scope}${TOOLBAR}`;
+  return `
+${target} {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
+${target} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
   visibility: hidden !important;
   pointer-events: none !important;
 }
 `;
+}
 
 function isKeyHeld(event: KeyboardEvent | PointerEvent, key: HoldKey): boolean {
   switch (key) {
@@ -51,17 +58,18 @@ export default class HoldForActions extends SlickPlugin<typeof meta.settings> {
   static readonly category = meta.category;
   static readonly defaultEnabled = meta.defaultEnabled;
   static readonly settings = meta.settings;
-  static readonly liveSettings = ['key'];
+  static readonly liveSettings = ['key', 'threadsOnly'];
 
   private resets = new Set<() => void>();
 
   start(): void {
-    this.api.setStyle(CSS, 'toolbar');
+    this.api.setStyle(buildCss(this.config.threadsOnly === true), 'toolbar');
     this.watchDocument(document);
     this.api.onDocument((doc) => this.watchDocument(doc));
   }
 
   onSettingsChange(): void {
+    this.api.setStyle(buildCss(this.config.threadsOnly === true), 'toolbar');
     for (const reset of this.resets) reset();
   }
 

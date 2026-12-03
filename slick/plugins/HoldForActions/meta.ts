@@ -20,4 +20,10 @@ export const settings = {
       { value: 'meta', label: 'Cmd / Meta' },
     ],
   },
+  threadsOnly: {
+    type: 'boolean',
+    label: 'Only in threads',
+    description: 'Only hide the hover toolbar in threads, leaving channels and DMs unchanged.',
+    default: false,
+  },
 } as const satisfies SettingsSchema;

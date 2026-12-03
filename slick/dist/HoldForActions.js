@@ -45,6 +45,12 @@ var settings = {
       { value: "control", label: "Ctrl" },
       { value: "meta", label: "Cmd / Meta" }
     ]
+  },
+  threadsOnly: {
+    type: "boolean",
+    label: "Only in threads",
+    description: "Only hide the hover toolbar in threads, leaving channels and DMs unchanged.",
+    default: false
   }
 };
 
@@ -56,18 +62,23 @@ var KEY_NAMES = {
   control: "Control",
   meta: "Meta"
 };
+var THREAD_SCOPE = ':is(.p-threads_flexpane, .p-threads_view, [data-qa="threads_flexpane"], [data-qa="threads_view"])';
 var TOOLBAR = ':is(.c-message_actions__container, .c-message_actions__group[data-qa="message-actions"]):not(:has([aria-expanded="true"]))';
-var CSS = `
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} {
+function buildCss(threadsOnly) {
+  const scope = threadsOnly ? `${THREAD_SCOPE} ` : "";
+  const target = `html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${scope}${TOOLBAR}`;
+  return `
+${target} {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
+${target} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
   visibility: hidden !important;
   pointer-events: none !important;
 }
 `;
+}
 function isKeyHeld(event, key) {
   switch (key) {
     case "alt":
@@ -88,14 +99,15 @@ var HoldForActions = class extends import_slick.SlickPlugin {
   static category = category;
   static defaultEnabled = defaultEnabled;
   static settings = settings;
-  static liveSettings = ["key"];
+  static liveSettings = ["key", "threadsOnly"];
   resets = /* @__PURE__ */ new Set();
   start() {
-    this.api.setStyle(CSS, "toolbar");
+    this.api.setStyle(buildCss(this.config.threadsOnly === true), "toolbar");
     this.watchDocument(document);
     this.api.onDocument((doc) => this.watchDocument(doc));
   }
   onSettingsChange() {
+    this.api.setStyle(buildCss(this.config.threadsOnly === true), "toolbar");
     for (const reset of this.resets) reset();
   }
   holdKey() {

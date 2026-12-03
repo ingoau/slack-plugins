@@ -14,20 +14,27 @@ const KEY_NAMES: Record<HoldKey, string> = {
   meta: 'Meta',
 }
 
+const THREAD_SCOPE =
+  ':is(.p-threads_flexpane, .p-threads_view, [data-qa="threads_flexpane"], [data-qa="threads_view"])'
+
 const TOOLBAR =
   ':is(.c-message_actions__container, .c-message_actions__group[data-qa="message-actions"]):not(:has([aria-expanded="true"]))'
 
-const CSS = `
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} {
+function buildCss(threadsOnly: boolean): string {
+  const scope = threadsOnly ? `${THREAD_SCOPE} ` : ''
+  const target = `html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${scope}${TOOLBAR}`
+  return `
+${target} {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
-html:not(.${HELD_CLASS}):not(:has(.p-message_actions_menu)) ${TOOLBAR} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
+${target} :is(.c-message_actions__group, .c-message_actions__overflow_item, .c-message_actions__button) {
   visibility: hidden !important;
   pointer-events: none !important;
 }
 `
+}
 
 function isKeyHeld(event: KeyboardEvent | PointerEvent, key: HoldKey): boolean {
   switch (key) {
@@ -64,6 +71,11 @@ export default class HoldForActions extends TautPlugin<typeof HoldForActions> {
       'Key to hold while hovering a message to reveal its action toolbar',
       { label: 'Hold key' }
     ),
+    threadsOnly: opt(
+      false,
+      'Only hide the hover toolbar in threads, leaving channels and DMs unchanged',
+      { label: 'Only in threads' }
+    ),
   }
 
   start(): void {
@@ -74,7 +86,7 @@ export default class HoldForActions extends TautPlugin<typeof HoldForActions> {
         ? this.config.key
         : 'shift'
 
-    this.api.setStyle(CSS, 'toolbar')
+    this.api.setStyle(buildCss(this.config.threadsOnly === true), 'toolbar')
 
     let held = false
     const setHeld = (next: boolean) => {
