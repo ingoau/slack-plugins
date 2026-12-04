@@ -657,9 +657,16 @@ var settings = {
 
 // reveal.ts
 var ROW_CLASS = "slick-swipe-active";
-var REVEAL_BG_CLASS = "slick-swipe-bg";
-var BG_CLASS = REVEAL_BG_CLASS;
+var BG_CLASS = "slick-swipe-bg";
 var SETTLE_MS = 320;
+var KIT = ".c-message_kit__background, .c-message_kit__hover";
+function rowContent(row) {
+  for (const child of Array.from(row.children)) {
+    if (child.classList.contains(BG_CLASS)) continue;
+    if (child.matches(KIT) || child.querySelector(KIT)) return child;
+  }
+  return null;
+}
 var svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 var ICONS = {
   reply: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
@@ -734,8 +741,8 @@ var Reveal = class {
   parts = /* @__PURE__ */ new Map();
   timers = /* @__PURE__ */ new Map();
   start(row) {
-    const content = row.firstElementChild;
-    if (!(content instanceof HTMLElement)) return;
+    const content = rowContent(row);
+    if (!content) return;
     this.finish(row);
     const doc = row.ownerDocument;
     const bg = doc.createElement("div");
@@ -993,9 +1000,10 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     return row.closest(MESSAGE_VIEWS) ? "channel" : null;
   }
   findRow(target) {
-    const row = target instanceof Element ? target.closest(ROW) : null;
+    const node = target;
+    const row = node?.nodeType === 1 ? node.closest(ROW) : null;
     if (!row || !this.surfaceOf(row)) return null;
-    return inHorizontalScroller(target, row) ? null : row;
+    return inHorizontalScroller(node, row) ? null : row;
   }
   actionFor(row, side) {
     const surface = this.surfaceOf(row);
@@ -1101,7 +1109,7 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     return this.handler;
   }
   findProps(row, test) {
-    let start = row.querySelector(`:scope > :not(.${REVEAL_BG_CLASS})`);
+    let start = rowContent(row);
     while (start?.firstElementChild) start = start.firstElementChild;
     let fiber = start ? this.api.getFiberFromNode(start) : null;
     for (let hops = 0; fiber && hops < FIBER_HOPS; hops++, fiber = fiber.return) {

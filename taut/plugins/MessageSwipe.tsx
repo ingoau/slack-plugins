@@ -252,10 +252,10 @@ export default class MessageSwipe extends TautPlugin<typeof MessageSwipe> {
   }
 
   private findRow(target: EventTarget | null): HTMLElement | null {
-    const row =
-      target instanceof Element ? target.closest<HTMLElement>(ROW) : null
+    const node = target as Element | null
+    const row = node?.nodeType === 1 ? node.closest<HTMLElement>(ROW) : null
     if (!row || !this.surfaceOf(row)) return null
-    return inHorizontalScroller(target as Element, row) ? null : row
+    return inHorizontalScroller(node as Element, row) ? null : row
   }
 
   private actionFor(row: Element, side: Side): string {
@@ -465,10 +465,10 @@ function fiberOf(node: Element): Fiber | null {
 }
 
 function findProps(
-  row: Element,
+  row: HTMLElement,
   test: (props: Record<string, any>) => unknown
 ): Record<string, any> | null {
-  let start = row.querySelector(`:scope > :not(.${BG_CLASS})`)
+  let start: Element | null = rowContent(row)
   while (start?.firstElementChild) start = start.firstElementChild
   let fiber = start ? fiberOf(start) : null
   for (
@@ -1021,6 +1021,17 @@ function actionLook(value: string): Look {
 const ROW_CLASS = 'taut-message-swipe--active'
 const BG_CLASS = 'taut-message-swipe__background'
 const SETTLE_MS = 320
+const KIT = '.c-message_kit__background, .c-message_kit__hover'
+
+// some rows start with hidden aria-label spans, so slide the child holding the message
+function rowContent(row: HTMLElement): HTMLElement | null {
+  for (const child of Array.from(row.children)) {
+    if (child.classList.contains(BG_CLASS)) continue
+    if (child.matches(KIT) || child.querySelector(KIT))
+      return child as HTMLElement
+  }
+  return null
+}
 
 const svg = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
@@ -1120,8 +1131,8 @@ class Reveal {
   constructor(private readonly reducedMotion: () => boolean) {}
 
   start(row: HTMLElement): void {
-    const content = row.firstElementChild
-    if (!(content instanceof HTMLElement)) return
+    const content = rowContent(row)
+    if (!content) return
     this.finish(row)
     const doc = row.ownerDocument
     const bg = doc.createElement('div')
