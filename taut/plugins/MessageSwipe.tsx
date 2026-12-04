@@ -41,6 +41,7 @@ const ROW = '.c-virtual_list__item'
 const ACTIVITY_LIST = '.p-activity_ia4_list'
 const HOVER_BUTTONS = '[class*="activity_row_content__actions__"] button'
 const MESSAGE_VIEWS = '.p-message_pane, .p-unreads_view'
+const KIT_BG = '.c-message_kit__background'
 const THREAD_PANES =
   '[data-qa="threads_flexpane"], .p-threads_flexpane, .p-threads_view'
 const CATALOG_KEY = 'catalog'
@@ -246,7 +247,7 @@ export default class MessageSwipe extends TautPlugin<typeof MessageSwipe> {
   private surfaceOf(row: Element): Surface | null {
     if (row.closest(ACTIVITY_LIST))
       return row.querySelector('.c-message_kit__hover') ? 'activity' : null
-    if (!row.querySelector('.c-message_kit__background')) return null
+    if (!row.querySelector(KIT_BG)) return null
     if (row.closest(THREAD_PANES)) return 'thread'
     return row.closest(MESSAGE_VIEWS) ? 'channel' : null
   }
@@ -401,7 +402,7 @@ export default class MessageSwipe extends TautPlugin<typeof MessageSwipe> {
   }
 
   private messageContext(row: HTMLElement): MessageContext | null {
-    const start = row.querySelector('.c-message_kit__background')
+    const start = row.querySelector(KIT_BG)
     let fiber: Fiber | null | undefined = start ? fiberOf(start) : null
     let message: Record<string, any> | undefined
     let containerType: string | undefined
@@ -517,7 +518,7 @@ function makeActionEditor(surface: Surface, side: 'Right' | 'Left') {
     api,
   }: OptEditorProps<string>) {
     React.useEffect(
-      () => api.setStyle(EDITOR_CSS, 'taut-message-swipe__editor'),
+      () => api.setStyle(EDITOR_CSS, `editor-${surface}-${side}`),
       [api]
     )
     const stored = api.sharedFrom<Catalog>(MessageSwipe.id, CATALOG_KEY).use()
@@ -664,12 +665,11 @@ const ACTIVITY_TOGGLES: Record<
   },
   todo: {
     name: 'Add / remove to-do',
-    labels: [
-      'Add to-do',
-      'Remove to-do',
-      'Save for later',
-      'Remove from Later',
-    ],
+    labels: ['Add to-do', 'Remove to-do'],
+  },
+  later: {
+    name: 'Save for later / remove from Later',
+    labels: ['Save for later', 'Remove from Later'],
   },
   mute: {
     name: 'Mute / unmute channel',
@@ -691,6 +691,7 @@ const ACTIVITY_TOGGLES: Record<
 const ACTIVITY_SEEDS: CatalogEntry[] = [
   { key: 'act:read', name: ACTIVITY_TOGGLES.read.name },
   { key: 'act:todo', name: ACTIVITY_TOGGLES.todo.name },
+  { key: 'act:later', name: ACTIVITY_TOGGLES.later.name },
   { key: 'act:activity_remind_me_twenty_min', name: 'Remind me in 20 minutes' },
   { key: 'act:activity_remind_me_one_hour', name: 'Remind me in 1 hour' },
   { key: 'act:activity_remind_me_three_hours', name: 'Remind me in 3 hours' },
@@ -991,10 +992,10 @@ const LOOKS: [RegExp, Look][] = [
   [/^hover:check$/, { icon: 'check', color: '#2bac76' }],
   [/^hover:clock$/, { icon: 'clock', color: '#7c3085' }],
   [
-    /^msg:(later|star|save)$|^act:todo$/,
+    /^msg:(later|star|save)$|^act:later$/,
     { icon: 'bookmark', color: '#e01e5a' },
   ],
-  [/^msg:add_to_later_todos$/, { icon: 'check', color: '#2bac76' }],
+  [/^msg:add_to_later_todos$|^act:todo$/, { icon: 'check', color: '#2bac76' }],
   [
     /^msg:mark_(thread_)?unread$|^act:read$/,
     { icon: 'unread', color: '#e8912d' },
@@ -1242,6 +1243,8 @@ type Tuning = {
   direction: 'natural' | 'reversed'
   commit: 'release' | 'threshold'
   idleMs: number
+  holdMs: number
+  holdMinDelta: number
   decayEvents: number
   decayMinDelta: number
   decayRatio: number
@@ -1261,6 +1264,8 @@ const DEFAULT_TUNING: Tuning = {
   direction: 'natural',
   commit: 'release',
   idleMs: 120,
+  holdMs: 300,
+  holdMinDelta: 3,
   decayEvents: 4,
   decayMinDelta: 12,
   decayRatio: 0.85,
@@ -1341,6 +1346,7 @@ function createSwipeEngine(opts: EngineOptions) {
   let accY = 0
   let lastT = Number.NEGATIVE_INFINITY
   let lastMag = 0
+  let lastDx = 0
   let hist: Sample[] = []
   let samples: { t: number; raw: number }[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -1350,16 +1356,33 @@ function createSwipeEngine(opts: EngineOptions) {
 
   function onWheel(event: WheelEvent) {
     const tuning = opts.tuning()
-    const t = now()
-    const fresh = t - lastT > tuning.idleMs
-    const mag = Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY))
-    const newTouch =
-      !fresh &&
-      tuning.newTouchDrop > 0 &&
+    // the event's own time, so events queued behind a slow render keep their real spacing
+    const t = event.timeStamp > 0 ? event.timeStamp : now()
+    const gap = t - lastT
+    const ax = Math.abs(event.deltaX)
+    const ay = Math.abs(event.deltaY)
+    // a finger resting mid-swipe sends nothing, so a pause there isn't a lift yet
+    const held =
+      stage === 'tracking' &&
+      lastMag >= tuning.holdMinDelta &&
+      gap <= tuning.holdMs &&
+      ax >= ay
+    const fresh = gap > tuning.idleMs && !held
+    const mag = Math.max(ax, ay)
+    // after a swipe, a new gesture shows as a sudden drop, a turn to vertical, or a reversal
+    const dropped =
       (stage === 'coasting' || stage === 'passthrough') &&
-      t - lastT >= tuning.newTouchGapMs &&
+      tuning.newTouchDrop > 0 &&
+      gap >= tuning.newTouchGapMs &&
       lastMag >= 4 &&
       mag <= lastMag * tuning.newTouchDrop
+    const turned =
+      stage === 'coasting' &&
+      ((ay >= 4 && ay > 2 * ax) ||
+        (ax >= 2 &&
+          lastDx !== 0 &&
+          Math.sign(event.deltaX) !== Math.sign(lastDx)))
+    const newTouch = !fresh && (dropped || turned)
     const prevStage = stage
 
     if (fresh) {
@@ -1370,6 +1393,7 @@ function createSwipeEngine(opts: EngineOptions) {
     }
     lastT = t
     lastMag = mag
+    if (event.deltaX) lastDx = event.deltaX
     schedule(tuning)
 
     let consumed = false
@@ -1531,14 +1555,23 @@ function createSwipeEngine(opts: EngineOptions) {
     if (ended) opts.onEnd(ended, committed)
   }
 
+  const waitLeft = (tuning: Tuning) =>
+    (stage === 'tracking' && lastMag >= tuning.holdMinDelta
+      ? tuning.holdMs
+      : tuning.idleMs) -
+    (now() - lastT)
+
   function schedule(tuning: Tuning) {
     clearTimeout(timer)
-    timer = setTimeout(tick, tuning.idleMs + 10)
+    timer = setTimeout(tick, Math.max(0, waitLeft(tuning)) + 10)
   }
 
   function tick() {
     const tuning = opts.tuning()
-    if (now() - lastT <= tuning.idleMs) return schedule(tuning)
+    if (waitLeft(tuning) >= 0) {
+      schedule(tuning)
+      return
+    }
     if (stage === 'tracking') release(tuning)
     stage = 'idle'
   }

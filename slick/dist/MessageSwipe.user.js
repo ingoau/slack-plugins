@@ -65,7 +65,8 @@ var ACTIVITY_TOGGLES = {
     name: "Turn notifications for replies on/off",
     elementNames: /^activity_(stop|start)_following_thread$/
   },
-  todo: { name: "Add / remove to-do", labels: ["Add to-do", "Remove to-do", "Save for later", "Remove from Later"] },
+  todo: { name: "Add / remove to-do", labels: ["Add to-do", "Remove to-do"] },
+  later: { name: "Save for later / remove from Later", labels: ["Save for later", "Remove from Later"] },
   mute: { name: "Mute / unmute channel", elementNames: /^activity_(un)?mute$/ },
   // Slack only names these on some item types.
   split: { name: "Open in split view", elementNames: /^activity_open_split_view$/, labels: ["Open in split view"] },
@@ -74,6 +75,7 @@ var ACTIVITY_TOGGLES = {
 var ACTIVITY_SEEDS = [
   { key: "act:read", name: ACTIVITY_TOGGLES.read.name },
   { key: "act:todo", name: ACTIVITY_TOGGLES.todo.name },
+  { key: "act:later", name: ACTIVITY_TOGGLES.later.name },
   { key: "act:activity_remind_me_twenty_min", name: "Remind me in 20 minutes" },
   { key: "act:activity_remind_me_one_hour", name: "Remind me in 1 hour" },
   { key: "act:activity_remind_me_three_hours", name: "Remind me in 3 hours" },
@@ -241,8 +243,8 @@ var LOOKS = [
   [/^hover:eraser$/, { icon: "clear", color: "#e01e5a" }],
   [/^hover:check$/, { icon: "check", color: "#2bac76" }],
   [/^hover:clock$/, { icon: "clock", color: "#7c3085" }],
-  [/^msg:(later|star|save)$|^act:todo$/, { icon: "bookmark", color: "#e01e5a" }],
-  [/^msg:add_to_later_todos$/, { icon: "check", color: "#2bac76" }],
+  [/^msg:(later|star|save)$|^act:later$/, { icon: "bookmark", color: "#e01e5a" }],
+  [/^msg:add_to_later_todos$|^act:todo$/, { icon: "check", color: "#2bac76" }],
   [/^msg:mark_(thread_)?unread$|^act:read$/, { icon: "unread", color: "#e8912d" }],
   [/^msg:share_message$/, { icon: "forward", color: "#2bac76" }],
   [/^msg:copy_link$|_copy_link$/, { icon: "link", color: "#616061" }],
@@ -386,6 +388,8 @@ var DEFAULT_TUNING = {
   direction: "natural",
   commit: "release",
   idleMs: 120,
+  holdMs: 300,
+  holdMinDelta: 3,
   decayEvents: 4,
   decayMinDelta: 12,
   decayRatio: 0.85,
@@ -423,6 +427,8 @@ function isDecaying(hist, tuning) {
 }
 function createSwipeEngine(opts) {
   const now = opts.now ?? (() => performance.now());
+  const setTimer = opts.setTimer ?? ((run, ms) => setTimeout(run, ms));
+  const clearTimer = opts.clearTimer ?? ((id2) => clearTimeout(id2));
   let stage = "idle";
   let row = null;
   let sides = NO_SIDES;
@@ -433,16 +439,21 @@ function createSwipeEngine(opts) {
   let accY = 0;
   let lastT = -Infinity;
   let lastMag = 0;
+  let lastDx = 0;
   let hist = [];
   let samples = [];
   let timer;
   const allowed = (value) => value > 0 ? sides[1] : value < 0 ? sides[-1] : true;
   function onWheel(event) {
     const tuning = opts.tuning();
-    const t = now();
-    const fresh = t - lastT > tuning.idleMs;
-    const mag = Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY));
-    const newTouch = !fresh && tuning.newTouchDrop > 0 && (stage === "coasting" || stage === "passthrough") && t - lastT >= tuning.newTouchGapMs && lastMag >= 4 && mag <= lastMag * tuning.newTouchDrop;
+    const t = event.timeStamp > 0 ? event.timeStamp : now();
+    const gap = t - lastT;
+    const ax = Math.abs(event.deltaX);
+    const ay = Math.abs(event.deltaY);
+    const held = stage === "tracking" && lastMag >= tuning.holdMinDelta && gap <= tuning.holdMs && ax >= ay;
+    const fresh = gap > tuning.idleMs && !held;
+    const mag = Math.max(ax, ay);
+    const newTouch = !fresh && ((stage === "coasting" || stage === "passthrough") && tuning.newTouchDrop > 0 && gap >= tuning.newTouchGapMs && lastMag >= 4 && mag <= lastMag * tuning.newTouchDrop || stage === "coasting" && (ay >= 4 && ay > 2 * ax || ax >= 2 && lastDx !== 0 && Math.sign(event.deltaX) !== Math.sign(lastDx)));
     const prevStage = stage;
     if (fresh) {
       if (stage === "tracking") release(t, tuning);
@@ -452,6 +463,7 @@ function createSwipeEngine(opts) {
     }
     lastT = t;
     lastMag = mag;
+    if (event.deltaX) lastDx = event.deltaX;
     schedule(tuning);
     let consumed = false;
     if (stage === "coasting") {
@@ -587,15 +599,15 @@ function createSwipeEngine(opts) {
     row = null;
     if (ended) opts.onEnd(ended, committed);
   }
+  const waitLeft = (tuning) => (stage === "tracking" && lastMag >= tuning.holdMinDelta ? tuning.holdMs : tuning.idleMs) - (now() - lastT);
   function schedule(tuning) {
-    clearTimeout(timer);
-    timer = setTimeout(tick, tuning.idleMs + 10);
+    clearTimer(timer);
+    timer = setTimer(tick, Math.max(0, waitLeft(tuning)) + 10);
   }
   function tick() {
     const tuning = opts.tuning();
-    const t = now();
-    if (t - lastT <= tuning.idleMs) return schedule(tuning);
-    if (stage === "tracking") release(t, tuning);
+    if (waitLeft(tuning) >= 0) return schedule(tuning);
+    if (stage === "tracking") release(now(), tuning);
     stage = "idle";
   }
   return {
@@ -605,7 +617,7 @@ function createSwipeEngine(opts) {
     },
     dispose() {
       this.cancel();
-      clearTimeout(timer);
+      clearTimer(timer);
     }
   };
 }
@@ -795,14 +807,15 @@ var Reveal = class {
     content.style.setProperty("transform", "translateX(0px)");
     bg.style.setProperty("--settle", `${Math.round(ms * 0.8)}ms`);
     bg.classList.add("leaving");
-    clearTimeout(this.timers.get(row));
+    const win = row.ownerDocument.defaultView ?? window;
+    win.clearTimeout(this.timers.get(row));
     this.timers.set(
       row,
-      setTimeout(() => this.finish(row), ms + 40)
+      win.setTimeout(() => this.finish(row), ms + 40)
     );
   }
   finish(row) {
-    clearTimeout(this.timers.get(row));
+    (row.ownerDocument.defaultView ?? window).clearTimeout(this.timers.get(row));
     this.timers.delete(row);
     const parts = this.parts.get(row);
     if (!parts) return;
@@ -841,6 +854,7 @@ var ROW = ".c-virtual_list__item";
 var ACTIVITY_LIST = ".p-activity_ia4_list";
 var HOVER_BUTTONS = '[class*="activity_row_content__actions__"] button';
 var MESSAGE_VIEWS = ".p-message_pane, .p-unreads_view";
+var KIT_BG = ".c-message_kit__background";
 var THREAD_PANES = '[data-qa="threads_flexpane"], .p-threads_flexpane, .p-threads_view';
 var CATALOG_KEY = "catalog";
 var FIBER_HOPS = 80;
@@ -881,7 +895,7 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     this.watchDocument(document);
     this.api.onDocument((doc) => this.watchDocument(doc));
     this.discoverMenus();
-    void this.loadCatalog();
+    this.writes = this.loadCatalog().catch((error) => this.log(`could not load actions: ${String(error)}`));
   }
   stop() {
     for (const engine of this.engines) engine.dispose();
@@ -893,8 +907,14 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     this.values.set(this.readValues());
   }
   setAction(key, value) {
+    const before = this.values.get()[key];
     this.values.set({ ...this.values.get(), [key]: value });
-    void this.api.settings.set(key, value);
+    const undo = () => {
+      this.log(`could not save ${key}`);
+      if (this.api.isActive() && this.values.get()[key] === value)
+        this.values.set({ ...this.values.get(), [key]: before });
+    };
+    this.api.settings.set(key, value).then((saved) => saved || undo(), undo);
   }
   readValues() {
     const values = {};
@@ -941,7 +961,7 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
   scanHoverButtons() {
     if (this.hoverScan) return;
     this.hoverScan = true;
-    setTimeout(() => {
+    window.setTimeout(() => {
       this.hoverScan = false;
       if (!this.api.isActive()) return;
       const buttons = [...document.querySelectorAll(`${ACTIVITY_LIST} ${HOVER_BUTTONS}`)].map((button) => ({
@@ -987,7 +1007,10 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
         );
       },
       onCommit: (row, side) => this.run(row, side),
-      onEnd: (row) => this.reveal.end(row)
+      onEnd: (row) => this.reveal.end(row),
+      now: () => win.performance.now(),
+      setTimer: (run, ms) => win.setTimeout(run, ms),
+      clearTimer: (id2) => win.clearTimeout(id2)
     });
     this.engines.add(engine);
     const ac = new AbortController();
@@ -1005,7 +1028,7 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
   }
   surfaceOf(row) {
     if (row.closest(ACTIVITY_LIST)) return row.querySelector(".c-message_kit__hover") ? "activity" : null;
-    if (!row.querySelector(".c-message_kit__background")) return null;
+    if (!row.querySelector(KIT_BG)) return null;
     if (row.closest(THREAD_PANES)) return "thread";
     return row.closest(MESSAGE_VIEWS) ? "channel" : null;
   }
@@ -1111,11 +1134,9 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     await entry.click(event);
   }
   messageHandler() {
-    if (this.handler !== void 0) return this.handler;
-    const found = this.api.getExport(
+    this.handler ??= this.api.getExport(
       (value) => typeof value === "function" && value.name === "handle_message_actions"
     );
-    this.handler = found ?? null;
     return this.handler;
   }
   findProps(row, test) {
@@ -1129,7 +1150,7 @@ var MessageSwipe = class extends import_slick.SlickPlugin {
     return null;
   }
   messageContext(row) {
-    const start = row.querySelector(".c-message_kit__background");
+    const start = row.querySelector(KIT_BG);
     let fiber = start ? this.api.getFiberFromNode(start) : null;
     let message;
     let containerType;
