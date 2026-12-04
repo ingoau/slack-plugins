@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-The same five plugins are available for both mods.
+The same six plugins are available for both mods.
 
 ## Plugins
 
@@ -40,6 +40,14 @@ While it's on, emoji are also swapped for the workspace's Australian version of 
 
 Hides the message hover action toolbar (reactions, reply, share, more actions) unless you hold a configured modifier key (**Shift** by default), so hovering messages in narrow panes like threads doesn't cover the sender's name and profile info. Once you open the overflow (**More actions**) menu, the toolbar stays visible until the menu closes, even after you release the key. The hold key (**Shift**, **Alt / Option**, **Ctrl**, or **Cmd / Meta**) and an **Only in threads** toggle (off by default) can be configured in the plugin's settings.
 
+### Message Swipe
+
+Swipe a message sideways with two fingers on a trackpad to run an action, like swiping an email on a phone. The message slides with your fingers and shows the action behind it; past the line it fills in and the trackpad taps once (Slack desktop on a Mac), and letting go there runs it. Letting go short of the line puts it back; a quick flick runs it anyway.
+
+Each direction can run any item from a message's right-click menu (Reply in thread, Forward, Add to saved, Mark unread, Copy link, Edit, Pin, app shortcuts, and on Slick other plugins' actions…) or toggle a reaction with an emoji you choose. Channels, DMs and Unreads share one pair of actions and threads have their own. Activity items get a pair from their hover buttons (Clear, Mark complete, Reschedule) or their right-click menu (Mark as read/unread, Remind me in…, Open in home, Mute…). Pick them in the plugin's settings; right-click a message or an Activity item once and the rest of its menu, like app shortcuts, shows up in the lists too.
+
+The swipe distance, when the action runs (on letting go, or as soon as it crosses the line), quick flicks, haptics and the scroll direction can also be set there. Vertical scrolling, mouse wheels and sideways scrolling inside code blocks and tables are left alone.
+
 ## Slick
 
 ### Install
@@ -54,6 +62,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFro
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.js
 ```
 
 **Browser extension:** download the `.js` file from a link above and use **Install plugin file…** in the Plugins tab of the Slick toolbar button. Chromium also needs **Allow User Scripts** turned on in the extension's details page. The Firefox Add-ons version can't run user plugins; use the self-hosted xpi instead.
@@ -66,6 +75,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SearchFro
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkRead.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.user.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.user.js
 ```
 
 Then enable the plugin in Slick's plugin settings.
@@ -93,6 +103,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/SearchFrom
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/UndoMarkRead.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Australian.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/HoldForActions.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/MessageSwipe.js
 ```
 
 ### Build
