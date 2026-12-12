@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-The same six plugins are available for both mods.
+The same seven plugins are available for both mods.
 
 ## Plugins
 
@@ -48,6 +48,16 @@ Each direction can run any item from a message's right-click menu (Reply in thre
 
 The swipe distance, when the action runs (on letting go, or as soon as it crosses the line), quick flicks, haptics and the scroll direction can also be set there. Vertical scrolling, mouse wheels and sideways scrolling inside code blocks and tables are left alone.
 
+### Switcher Profiles
+
+When you pick a person in the **Cmd+K** switcher (**Ctrl+K** on Windows and Linux), their profile opens in the sidebar instead of your DM with them. This also applies to a DM with one person and to Slack's own "view profile" result. Channels, group DMs and everything else open as usual.
+
+- **Alt+Enter** (**Option+Enter** on Mac), or Alt+click, opens the DM instead.
+- **Cmd+Enter** (**Ctrl+Enter** on Windows and Linux), or Cmd+click, opens the profile in a new window. Apps and bots open in the sidebar instead.
+- **Cmd+Alt+Enter** opens the DM in a new window.
+
+Cmd+Alt+click still does what Slack does, opening the DM in split view. Slackbot still opens its DM. New windows are only in the desktop app, so in a browser Cmd+Enter opens the sidebar profile the same as Enter.
+
 ## Slick
 
 ### Install
@@ -63,6 +73,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkR
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SwitcherProfiles.js
 ```
 
 **Browser extension:** download the `.js` file from a link above and use **Install plugin file…** in the Plugins tab of the Slick toolbar button. Chromium also needs **Allow User Scripts** turned on in the extension's details page. The Firefox Add-ons version can't run user plugins; use the self-hosted xpi instead.
@@ -76,6 +87,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/UndoMarkR
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australian.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.user.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SwitcherProfiles.user.js
 ```
 
 Then enable the plugin in Slick's plugin settings.
@@ -104,6 +116,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/UndoMarkRe
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Australian.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/HoldForActions.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/MessageSwipe.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/SwitcherProfiles.js
 ```
 
 ### Build
