@@ -19,6 +19,7 @@ type AcceptArgs = {
   inputId?: string
   selectedIndex?: number | null
   suggestions?: Suggestion[]
+  userQuery?: string
   shouldOpenInTile?: boolean
   shouldOpenInSplitView?: boolean
 }
@@ -26,8 +27,10 @@ type AcceptArgs = {
 type Thunk = (...args: unknown[]) => unknown
 
 const SWITCHER = 'omniswitcher'
-/** how long an Enter or click may take to reach Slack's accept thunk (Slack gives up after 3 s) */
-const GESTURE_MS = 5000
+const SWITCHER_INPUT =
+  '[data-qa="floating_omniswitcher_input"], [data-qa="static_omniswitcher_input"]'
+/** Slack gives up on an Enter or click that hasn't been accepted after 3 s */
+const GESTURE_MS = 3000
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const MEMBER_ID = /^[UW][A-Z0-9]+$/
 
@@ -169,9 +172,9 @@ export default class SwitcherProfiles extends TautPlugin<
       'searchAutocompleteSuggestionAccept',
       (original) =>
         (args: AcceptArgs, ...rest: unknown[]) => {
+          const alt = this.takeAlt()
           if ((args?.inputId ?? SWITCHER) !== SWITCHER)
             return original(args, ...rest)
-          const alt = this.takeAlt()
           const index = args.selectedIndex
           const suggestions = args.suggestions
           if (
@@ -182,7 +185,8 @@ export default class SwitcherProfiles extends TautPlugin<
             return original(args, ...rest)
           const suggestion = suggestions[index]
           const person = personOf(suggestion)
-          if (!person) return original(args, ...rest)
+          if (!person || !this.isHuman(person.memberId))
+            return original(args, ...rest)
 
           if (alt) {
             if (!person.isProfileRow) return original(args, ...rest)
@@ -204,16 +208,29 @@ export default class SwitcherProfiles extends TautPlugin<
             },
             ...rest
           )
-          if (!args.shouldOpenInTile || typeof thunk !== 'function')
-            return thunk
-          // Slack's profile result ignores Cmd, so send the profile it opens to a new window instead
+          if (typeof thunk !== 'function') return thunk
+          const tile = !!args.shouldOpenInTile
+          // what Slack would have ranked higher in the switcher for opening the DM
+          const visited = person.isProfileRow
+            ? null
+            : (suggestion.channel ?? suggestion.member ?? suggestion)?.id
           return Object.assign((...inner: unknown[]) => {
-            this.windowFor = person.memberId
+            // Slack's profile result ignores Cmd, so send the profile it opens to a new window instead
+            this.windowFor = tile ? person.memberId : null
+            let result: unknown
             try {
-              return thunk(...inner)
+              result = thunk(...inner)
             } finally {
               this.windowFor = null
             }
+            if (visited)
+              this.api.redux
+                .dispatchThunk('recordFrecencyEvent', {
+                  id: visited,
+                  text: args.userQuery,
+                })
+                .catch((err) => this.log('Could not record the visit', err))
+            return result
           }, thunk)
         }
     )
@@ -227,7 +244,6 @@ export default class SwitcherProfiles extends TautPlugin<
           if (
             !memberId ||
             args?.memberId !== memberId ||
-            !this.isHuman(memberId) ||
             typeof thunk !== 'function'
           )
             return thunk
@@ -252,21 +268,18 @@ export default class SwitcherProfiles extends TautPlugin<
 
   private onKeydown(e: KeyboardEvent, props: InputBoxProps, box: unknown) {
     if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return
-    if (
-      !(e.target as Element | null)?.closest?.('[data-qa="search_input_box"]')
-    )
-      return
+    if (!(e.target as Element | null)?.closest?.(SWITCHER_INPUT)) return
     this.gesture = { alt: e.altKey, at: Date.now() }
-    if (!e.altKey) return
+    // Slack's input has no binding for Cmd+Alt+Enter, so submit that one ourselves
+    if (!e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return
     const selected = props.suggestions?.[props.autocompleteSelectedIndex ?? 0]
     if (!personOf(selected)) return
-    // Slack's input only knows Alt+Enter and Cmd+Enter, not both, so submit it ourselves
     e.preventDefault()
     e.stopImmediatePropagation()
     const onEnter = (box as { onEnter?: (e: KeyboardEvent) => void } | null)
       ?.onEnter
     if (typeof onEnter === 'function') onEnter.call(box, e)
-    else props.onEnter?.(IS_MAC ? e.metaKey : e.ctrlKey)
+    else props.onEnter?.()
   }
 
   private onClick(e: MouseEvent) {

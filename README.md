@@ -50,13 +50,13 @@ The swipe distance, when the action runs (on letting go, or as soon as it crosse
 
 ### Switcher Profiles
 
-When you pick a person in the **Cmd+K** switcher (**Ctrl+K** on Windows and Linux), their profile opens in the sidebar instead of your DM with them. This also applies to a DM with one person and to Slack's own "view profile" result. Channels, group DMs and everything else open as usual.
+When you pick a person in the **Cmd+K** switcher (**Ctrl+K** on Windows and Linux), their profile opens in the sidebar instead of your DM with them. This also applies to a DM with one person and to Slack's own "view profile" result. Channels, group DMs, apps, bots and Slackbot open as usual.
 
 - **Alt+Enter** (**Option+Enter** on Mac), or Alt+click, opens the DM instead.
-- **Cmd+Enter** (**Ctrl+Enter** on Windows and Linux), or Cmd+click, opens the profile in a new window. Apps and bots open in the sidebar instead.
+- **Cmd+Enter** (**Ctrl+Enter** on Windows and Linux), or Cmd+click, opens the profile in a new window.
 - **Cmd+Alt+Enter** opens the DM in a new window.
 
-Cmd+Alt+click still does what Slack does, opening the DM in split view. Slackbot still opens its DM. New windows are only in the desktop app, so in a browser Cmd+Enter opens the sidebar profile the same as Enter.
+Cmd+Alt+click still does what Slack does with it, opening a person or DM in split view. New windows are only in the desktop app, so in a browser Cmd+Enter opens the sidebar profile, the same as Enter. People you open this way still move up in the switcher, as if you had opened the DM.
 
 ## Slick
 

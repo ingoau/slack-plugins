@@ -17,6 +17,7 @@ type AcceptArgs = {
   inputId?: string;
   selectedIndex?: number | null;
   suggestions?: Suggestion[];
+  userQuery?: string;
   shouldOpenInTile?: boolean;
   shouldOpenInSplitView?: boolean;
 };
@@ -24,8 +25,9 @@ type AcceptArgs = {
 type Thunk = (...args: unknown[]) => unknown;
 
 const SWITCHER = 'omniswitcher';
-/** how long an Enter or click may take to reach Slack's accept thunk (Slack gives up after 3 s) */
-const GESTURE_MS = 5000;
+const SWITCHER_INPUT = '[data-qa="floating_omniswitcher_input"], [data-qa="static_omniswitcher_input"]';
+/** Slack gives up on an Enter or click that hasn't been accepted after 3 s */
+const GESTURE_MS = 3000;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 function setRef(ref: React.Ref<unknown> | undefined, value: unknown) {
@@ -80,15 +82,15 @@ export default class SwitcherProfiles extends SlickPlugin<typeof meta.settings> 
       'searchAutocompleteSuggestionAccept',
       (original) =>
         (args: AcceptArgs, ...rest: unknown[]) => {
-          if ((args?.inputId ?? SWITCHER) !== SWITCHER) return original(args, ...rest);
           const alt = this.takeAlt();
+          if ((args?.inputId ?? SWITCHER) !== SWITCHER) return original(args, ...rest);
           const index = args.selectedIndex;
           const suggestions = args.suggestions;
           if (args.shouldOpenInSplitView || typeof index !== 'number' || !Array.isArray(suggestions))
             return original(args, ...rest);
           const suggestion = suggestions[index];
           const person = personOf(suggestion);
-          if (!person) return original(args, ...rest);
+          if (!person || !this.isHuman(person.memberId)) return original(args, ...rest);
 
           if (alt) {
             if (!person.isProfileRow) return original(args, ...rest);
@@ -101,15 +103,24 @@ export default class SwitcherProfiles extends SlickPlugin<typeof meta.settings> 
             { ...args, suggestions: withSuggestion(suggestions, index, asProfile) },
             ...rest,
           );
-          if (!args.shouldOpenInTile || typeof thunk !== 'function') return thunk;
-          // Slack's profile result ignores Cmd, so send the profile it opens to a new window instead
+          if (typeof thunk !== 'function') return thunk;
+          const tile = !!args.shouldOpenInTile;
+          // what Slack would have ranked higher in the switcher for opening the DM
+          const visited = person.isProfileRow ? null : (suggestion.channel ?? suggestion.member ?? suggestion)?.id;
           return Object.assign((...inner: unknown[]) => {
-            this.windowFor = person.memberId;
+            // Slack's profile result ignores Cmd, so send the profile it opens to a new window instead
+            this.windowFor = tile ? person.memberId : null;
+            let result: unknown;
             try {
-              return thunk(...inner);
+              result = thunk(...inner);
             } finally {
               this.windowFor = null;
             }
+            if (visited)
+              this.api.redux
+                .dispatchThunk('recordFrecencyEvent', { id: visited, text: args.userQuery })
+                .catch((err) => this.log('could not record the visit', err));
+            return result;
           }, thunk);
         },
     );
@@ -117,8 +128,7 @@ export default class SwitcherProfiles extends SlickPlugin<typeof meta.settings> 
     this.api.redux.patchThunk('showMemberProfile', (original) => (args: { memberId?: string }, ...rest: unknown[]) => {
       const thunk: Thunk = original(args, ...rest);
       const memberId = this.windowFor;
-      if (!memberId || args?.memberId !== memberId || !this.isHuman(memberId) || typeof thunk !== 'function')
-        return thunk;
+      if (!memberId || args?.memberId !== memberId || typeof thunk !== 'function') return thunk;
       this.windowFor = null;
       return Object.assign(() => {
         this.api.redux
@@ -135,17 +145,17 @@ export default class SwitcherProfiles extends SlickPlugin<typeof meta.settings> 
 
   private onKeydown(e: KeyboardEvent, props: InputBoxProps, box: unknown) {
     if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
-    if (!(e.target as Element | null)?.closest?.('[data-qa="search_input_box"]')) return;
+    if (!(e.target as Element | null)?.closest?.(SWITCHER_INPUT)) return;
     this.gesture = { alt: e.altKey, at: Date.now() };
-    if (!e.altKey) return;
+    // Slack's input has no binding for Cmd+Alt+Enter, so submit that one ourselves
+    if (!e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
     const selected = props.suggestions?.[props.autocompleteSelectedIndex ?? 0];
     if (!personOf(selected)) return;
-    // Slack's input only knows Alt+Enter and Cmd+Enter, not both, so submit it ourselves
     e.preventDefault();
     e.stopImmediatePropagation();
     const onEnter = (box as { onEnter?: (e: KeyboardEvent) => void } | null)?.onEnter;
     if (typeof onEnter === 'function') onEnter.call(box, e);
-    else props.onEnter?.(IS_MAC ? e.metaKey : e.ctrlKey);
+    else props.onEnter?.();
   }
 
   private onClick(e: MouseEvent) {

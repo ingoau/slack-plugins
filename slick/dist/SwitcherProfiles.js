@@ -82,7 +82,8 @@ function withSuggestion(suggestions, index, suggestion) {
 
 // index.tsx
 var SWITCHER = "omniswitcher";
-var GESTURE_MS = 5e3;
+var SWITCHER_INPUT = '[data-qa="floating_omniswitcher_input"], [data-qa="static_omniswitcher_input"]';
+var GESTURE_MS = 3e3;
 var IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 function setRef(ref, value) {
   if (typeof ref === "function") ref(value);
@@ -129,15 +130,15 @@ var SwitcherProfiles = class extends import_slick.SlickPlugin {
     this.api.redux.patchThunk(
       "searchAutocompleteSuggestionAccept",
       (original) => (args, ...rest) => {
-        if ((args?.inputId ?? SWITCHER) !== SWITCHER) return original(args, ...rest);
         const alt = this.takeAlt();
+        if ((args?.inputId ?? SWITCHER) !== SWITCHER) return original(args, ...rest);
         const index = args.selectedIndex;
         const suggestions = args.suggestions;
         if (args.shouldOpenInSplitView || typeof index !== "number" || !Array.isArray(suggestions))
           return original(args, ...rest);
         const suggestion = suggestions[index];
         const person = personOf(suggestion);
-        if (!person) return original(args, ...rest);
+        if (!person || !this.isHuman(person.memberId)) return original(args, ...rest);
         if (alt) {
           if (!person.isProfileRow) return original(args, ...rest);
           const asPerson = asPersonRow(suggestion, person.memberId);
@@ -148,22 +149,27 @@ var SwitcherProfiles = class extends import_slick.SlickPlugin {
           { ...args, suggestions: withSuggestion(suggestions, index, asProfile) },
           ...rest
         );
-        if (!args.shouldOpenInTile || typeof thunk !== "function") return thunk;
+        if (typeof thunk !== "function") return thunk;
+        const tile = !!args.shouldOpenInTile;
+        const visited = person.isProfileRow ? null : (suggestion.channel ?? suggestion.member ?? suggestion)?.id;
         return Object.assign((...inner) => {
-          this.windowFor = person.memberId;
+          this.windowFor = tile ? person.memberId : null;
+          let result;
           try {
-            return thunk(...inner);
+            result = thunk(...inner);
           } finally {
             this.windowFor = null;
           }
+          if (visited)
+            this.api.redux.dispatchThunk("recordFrecencyEvent", { id: visited, text: args.userQuery }).catch((err) => this.log("could not record the visit", err));
+          return result;
         }, thunk);
       }
     );
     this.api.redux.patchThunk("showMemberProfile", (original) => (args, ...rest) => {
       const thunk = original(args, ...rest);
       const memberId = this.windowFor;
-      if (!memberId || args?.memberId !== memberId || !this.isHuman(memberId) || typeof thunk !== "function")
-        return thunk;
+      if (!memberId || args?.memberId !== memberId || typeof thunk !== "function") return thunk;
       this.windowFor = null;
       return Object.assign(() => {
         this.api.redux.dispatchThunk("openProfileInWindow", memberId).catch((err) => this.log("could not open profile in a new window", err));
@@ -176,16 +182,16 @@ var SwitcherProfiles = class extends import_slick.SlickPlugin {
   }
   onKeydown(e, props, box) {
     if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
-    if (!e.target?.closest?.('[data-qa="search_input_box"]')) return;
+    if (!e.target?.closest?.(SWITCHER_INPUT)) return;
     this.gesture = { alt: e.altKey, at: Date.now() };
-    if (!e.altKey) return;
+    if (!e.altKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
     const selected = props.suggestions?.[props.autocompleteSelectedIndex ?? 0];
     if (!personOf(selected)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     const onEnter = box?.onEnter;
     if (typeof onEnter === "function") onEnter.call(box, e);
-    else props.onEnter?.(IS_MAC ? e.metaKey : e.ctrlKey);
+    else props.onEnter?.();
   }
   onClick(e) {
     if (e.button !== 0) return;
