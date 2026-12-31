@@ -1,0 +1,9 @@
+{
+  "name": "slack-plugins",
+  "private": true,
+  "type": "module",
+  "description": "Build-time packages that the plugins bundle",
+  "devDependencies": {
+    "errata-sdk": "github:ingoau/errata"
+  }
+}

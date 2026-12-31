@@ -5,7 +5,7 @@ Personal plugins for Slack client mods:
 - [`slick/`](slick): plugins for [Slick](https://slickclient.net/) ([source](https://github.com/3kh0/slick))
 - [`taut/`](taut): plugins for [Taut](https://github.com/jeremy46231/taut)
 
-The same seven plugins are available for both mods.
+The same eight plugins are available for both mods.
 
 ## Plugins
 
@@ -58,6 +58,19 @@ When you pick a person in the **Cmd+K** switcher (**Ctrl+K** on Windows and Linu
 
 Cmd+Alt+click still does what Slack does with it, opening a person or DM in split view. New windows are only in the desktop app, so in a browser Cmd+Enter opens the sidebar profile, the same as Enter. People you open this way still move up in the switcher, as if you had opened the DM.
 
+### Errata
+
+Adds [Errata](https://github.com/ingoau/errata) to Slack. Press **Alt+Shift+F** (**Option+Shift+F** on Mac) in the main window to write down a bug or idea, about Slack or one of your plugins, and send it to your own Errata server.
+
+To set it up:
+
+1. In your Errata dashboard, create a project for Slack, click **Add device** and copy the connection code.
+2. Turn the plugin on, press **Connect** in its settings (or use the shortcut) and paste the code.
+
+The settings also have buttons to write a note without the shortcut and to disconnect. The connection is shared by every workspace you use in the same app or browser.
+
+A note includes the address of the page you're on (so the workspace and channel IDs), your browser details, and the Slick or Taut version. The form also offers a `slack-client.json` file with the Slack build, the plugins you have running and any plugin errors. It never has messages or plugin settings in it, and you can remove it before sending. Notes are saved in the browser first, so one you write offline is sent later.
+
 ## Slick
 
 ### Install
@@ -74,6 +87,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australia
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SwitcherProfiles.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Errata.js
 ```
 
 **Browser extension:** download the `.js` file from a link above and use **Install plugin file…** in the Plugins tab of the Slick toolbar button. Chromium also needs **Allow User Scripts** turned on in the extension's details page. The Firefox Add-ons version can't run user plugins; use the self-hosted xpi instead.
@@ -88,6 +102,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Australia
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/HoldForActions.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/MessageSwipe.user.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/SwitcherProfiles.user.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/slick/dist/Errata.user.js
 ```
 
 Then enable the plugin in Slick's plugin settings.
@@ -101,7 +116,7 @@ git clone https://github.com/3kh0/slick && cd slick && bun install
 bun run build:plugin /path/to/slack-plugins/slick/plugins/ChannelLock /path/to/slack-plugins/slick/dist/ChannelLock.js
 ```
 
-This writes `ChannelLock.js` and `ChannelLock.user.js`. Slick's plugin docs are in its [`src/plugins/README.md`](https://github.com/3kh0/slick/blob/main/src/plugins/README.md).
+This writes `ChannelLock.js` and `ChannelLock.user.js`. Errata bundles the `errata-sdk` package, so run `npm ci` in this repository before building it. Slick's plugin docs are in its [`src/plugins/README.md`](https://github.com/3kh0/slick/blob/main/src/plugins/README.md).
 
 ## Taut
 
@@ -117,6 +132,7 @@ https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Australian
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/HoldForActions.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/MessageSwipe.js
 https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/SwitcherProfiles.js
+https://raw.githubusercontent.com/ingoau/slack-plugins/main/taut/dist/Errata.js
 ```
 
 ### Build
@@ -127,6 +143,8 @@ Plugin sources are in `taut/plugins/`. Build one with a Taut checkout:
 git clone https://github.com/jeremy46231/taut && cd taut && npm ci
 npm run build:user-plugin -- /path/to/slack-plugins/taut/plugins/ChannelLock.tsx /path/to/slack-plugins/taut/dist/ChannelLock.js
 ```
+
+As with Slick, run `npm ci` in this repository before building Errata.
 
 ## License
 
